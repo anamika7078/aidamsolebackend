@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const mongoose = require('mongoose');
+const mysql = require('mysql2/promise');
 const nodemailer = require('nodemailer');
 
 // Helper to load .env manually
@@ -27,19 +27,26 @@ async function diagnostic() {
     const env = loadEnv();
     if (!env) return;
 
-    // 1. Check MongoDB
-    console.log('\x1b[33m%s\x1b[0m', '1. Checking MongoDB...');
-    const mongoUri = env.MONGODB_URI;
-    if (!mongoUri || mongoUri.includes('<username>')) {
-        console.log('\x1b[31m%s\x1b[0m', '   ❌ MONGODB_URI is not configured (contains placeholders).');
-    } else {
-        try {
-            await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 5000 });
-            console.log('\x1b[32m%s\x1b[0m', '   ✅ MongoDB Connected Successfully!');
-            await mongoose.disconnect();
-        } catch (err) {
-            console.log('\x1b[31m%s\x1b[0m', `   ❌ MongoDB Connection Failed: ${err.message}`);
-        }
+    // 1. Check MySQL
+    console.log('\x1b[33m%s\x1b[0m', '1. Checking MySQL...');
+    const mysqlConfig = {
+        host: env.MYSQL_HOST || '127.0.0.1',
+        port: parseInt(env.MYSQL_PORT || '3306'),
+        user: env.MYSQL_USER || 'root',
+        password: env.MYSQL_PASSWORD || '',
+        database: env.MYSQL_DATABASE || 'aidamsole'
+    };
+
+    try {
+        const connection = await mysql.createConnection(mysqlConfig);
+        console.log('\x1b[32m%s\x1b[0m', '   ✅ MySQL Connected Successfully!');
+        await connection.end();
+    } catch (err) {
+        console.log('\x1b[31m%s\x1b[0m', `   ❌ MySQL Connection Failed: ${err.message}`);
+        console.log('\x1b[33m%s\x1b[0m', '      Verify your .env settings:');
+        console.log(`      Host: ${mysqlConfig.host}`);
+        console.log(`      User: ${mysqlConfig.user}`);
+        console.log(`      Database: ${mysqlConfig.database}`);
     }
 
     // 2. Check SMTP
