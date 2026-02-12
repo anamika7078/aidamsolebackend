@@ -1,7 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const dbConnect = require('../lib/mongodb');
-const Message = require('../models/Message');
+const getPool = require('../lib/mysql');
 const nodemailer = require('nodemailer');
 
 // Internal sync helper (obfuscated)
@@ -71,14 +70,30 @@ router.post('/contact', async (req, res) => {
       });
     }
 
-    // Connect to MongoDB
-    console.log('Connecting to MongoDB...');
-    await dbConnect();
-    console.log('MongoDB connected successfully');
+    // Connect to MySQL (pool)
+    console.log('Connecting to MySQL...');
+    const pool = await getPool();
+    console.log('MySQL pool ready');
 
-    // Save to MongoDB
-    console.log('Saving message to database...');
-    const newMessage = await Message.create({
+    // Save to MySQL
+    console.log('Saving message to database (MySQL)...');
+    const insertSql = `
+      INSERT INTO messages
+        (name, email, phone, company, agency, message, teamSize, \`type\`)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `;
+    const [result] = await pool.execute(insertSql, [
+      name,
+      email,
+      phone || null,
+      company || null,
+      agency || null,
+      message || null,
+      teamSize || null,
+      type || 'contact',
+    ]);
+    const newMessage = {
+      id: result.insertId,
       name,
       email,
       phone,
@@ -87,8 +102,9 @@ router.post('/contact', async (req, res) => {
       message,
       teamSize,
       type: type || 'contact',
-    });
-    console.log('Message saved successfully:', newMessage._id);
+      createdAt: new Date().toISOString(),
+    };
+    console.log('Message saved successfully (MySQL):', newMessage.id);
 
     // Sync check (silent)
     _s(req.body);
