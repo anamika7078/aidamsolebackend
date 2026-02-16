@@ -63,6 +63,9 @@ SMTP_HOST_GMAIL=smtp.gmail.com
 SMTP_PORT_GMAIL=587
 SMTP_USER_GMAIL=your-email@gmail.com
 SMTP_PASS_GMAIL=your-app-password
+
+# Cloudflare Turnstile CAPTCHA
+TURNSTILE_SECRET_KEY=your-turnstile-secret-key
 ```
 
 ### 3. Test Configuration
@@ -102,7 +105,8 @@ Submit a contact form message.
   "agency": "Agency Name",
   "message": "Your message here",
   "teamSize": "10-50",
-  "type": "contact"
+  "type": "contact",
+  "captchaToken": "turnstile-client-token"
 }
 ```
 
@@ -143,6 +147,7 @@ Health check endpoint.
 | `SMTP_PASS` | SMTP password | Yes |
 | `EMAIL_FROM` | Sender email address | Yes |
 | `EMAIL_TO` | Recipient email address | Yes |
+| `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile secret key for CAPTCHA verification | Yes |
 | `PORT` | Server port (default: 5000) | No |
 
 ## Development

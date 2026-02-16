@@ -1,10 +1,14 @@
-require('dotenv').config();
+// require('dotenv').config(); // Disabled as per user request to use hardcoded envs
+
 const express = require('express');
 const cors = require('cors');
 const contactRoutes = require('./routes/contact');
+const adminRoutes = require('./routes/admin');
+const authRoutes = require('./routes/auth');
 
 const app = express();
-const PORT = process.env.PORT || 5000;
+const PORT = 5000;
+
 
 // Middleware
 app.use(cors());
@@ -13,6 +17,8 @@ app.use(express.urlencoded({ extended: true }));
 
 // Routes
 app.use('/api', contactRoutes);
+app.use('/api', adminRoutes);
+app.use('/api', authRoutes);
 
 // Health check
 app.get('/health', (req, res) => {
@@ -25,7 +31,8 @@ app.use((err, req, res, next) => {
     res.status(500).json({
         success: false,
         error: 'Internal server error',
-        details: process.env.NODE_ENV === 'development' ? err.message : undefined
+        details: 'development' === 'development' ? err.message : undefined
+
     });
 });
 

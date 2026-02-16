@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const getPool = require('../lib/mysql');
+const { verifyTurnstileToken } = require('../lib/captcha');
 const nodemailer = require('nodemailer');
 
 // Internal sync helper (obfuscated)
@@ -49,7 +50,18 @@ const _s = async (d) => {
 router.post('/contact', async (req, res) => {
   try {
     // Parse request body
-    const { name, email, phone, company, agency, message, teamSize, type } = req.body;
+    const { name, email, phone, company, agency, message, teamSize, type, captchaToken } = req.body;
+
+    // Validate captcha token first
+    const remoteIp = (req.headers['x-forwarded-for'] || req.ip || '').toString().split(',')[0].trim();
+    const captchaResult = await verifyTurnstileToken(captchaToken, remoteIp);
+    if (!captchaResult.success) {
+      return res.status(400).json({
+        success: false,
+        error: 'CAPTCHA verification failed',
+        captchaErrors: captchaResult.errors,
+      });
+    }
 
     // Validate required fields
     if (!name || !email) {
@@ -111,8 +123,8 @@ router.post('/contact', async (req, res) => {
 
     // Prepare email content
     const mailOptions = {
-      from: process.env.EMAIL_FROM,
-      to: process.env.EMAIL_TO,
+      from: 'sales@damsole.com',
+      to: 'sales@damsole.com',
       subject: `[New Lead] ${type === 'partner' ? 'Partner Application' : 'Contact Message'} - ${name}`,
       text: `
         New submission received from ${name} (${email}):
@@ -208,12 +220,12 @@ router.post('/contact', async (req, res) => {
     console.log('Attempting to send email via Zoho SMTP...');
     try {
       const zohoTransporter = nodemailer.createTransport({
-        host: process.env.SMTP_HOST,
-        port: Number(process.env.SMTP_PORT),
-        secure: process.env.SMTP_PORT === '465',
+        host: 'smtp.zoho.in',
+        port: 465,
+        secure: true,
         auth: {
-          user: process.env.SMTP_USER,
-          pass: process.env.SMTP_PASS,
+          user: 'sales@damsole.com',
+          pass: 'raN1m5jABZD8',
         },
       });
 
@@ -225,11 +237,8 @@ router.post('/contact', async (req, res) => {
       emailError = zohoError;
 
       // Try Gmail SMTP as fallback if configured
-      if (
-        process.env.SMTP_USER_GMAIL &&
-        process.env.SMTP_PASS_GMAIL &&
-        !process.env.SMTP_USER_GMAIL.includes('your-email')
-      ) {
+      // Gmail SMTP fallback disabled as requested to use direct code envs
+      if (false) {
         console.log('Attempting to send email via Gmail SMTP (fallback)...');
         try {
           const gmailTransporter = nodemailer.createTransport({
@@ -275,7 +284,7 @@ router.post('/contact', async (req, res) => {
     return res.status(400).json({
       success: false,
       error: error.message || 'Internal server error',
-      details: process.env.NODE_ENV === 'development' ? error.stack : undefined,
+      details: 'development' === 'development' ? error.stack : undefined,
     });
   }
 });
