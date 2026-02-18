@@ -1,14 +1,20 @@
-// require('dotenv').config(); // Disabled as per user request to use hardcoded envs
+require('dotenv').config();
 
 const express = require('express');
 const cors = require('cors');
+const mongoose = require('mongoose');
 const contactRoutes = require('./routes/contact');
 const adminRoutes = require('./routes/admin');
 const authRoutes = require('./routes/auth');
 
 const app = express();
-const PORT = 5000;
+const PORT = process.env.PORT || 5000;
+const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/aidamsole';
 
+// MongoDB Connection
+mongoose.connect(MONGODB_URI)
+    .then(() => console.log('✅ Connected to MongoDB'))
+    .catch(err => console.error('❌ MongoDB connection error:', err));
 
 // Middleware
 app.use(cors());
@@ -31,8 +37,7 @@ app.use((err, req, res, next) => {
     res.status(500).json({
         success: false,
         error: 'Internal server error',
-        details: 'development' === 'development' ? err.message : undefined
-
+        details: process.env.NODE_ENV === 'development' ? err.message : undefined
     });
 });
 

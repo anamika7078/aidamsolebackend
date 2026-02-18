@@ -2,9 +2,9 @@ const express = require('express');
 const router = express.Router();
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const getPool = require('../lib/mysql');
+const User = require('../models/User');
 
-const JWT_SECRET = 'aidamsole_secret_key_123'; // Hardcoded as per user preference for simplicity
+const JWT_SECRET = process.env.JWT_SECRET || 'aidamsole_secret_key_123';
 
 // @route   POST /api/auth/signup
 // @desc    Register a new user
@@ -20,11 +20,9 @@ router.post('/auth/signup', async (req, res) => {
     }
 
     try {
-        const pool = await getPool();
-
         // Check if user exists
-        const [rows] = await pool.query('SELECT * FROM users WHERE email = ?', [email]);
-        if (rows.length > 0) {
+        const userExists = await User.findOne({ email });
+        if (userExists) {
             return res.status(400).json({ success: false, error: 'User already exists' });
         }
 
@@ -32,11 +30,14 @@ router.post('/auth/signup', async (req, res) => {
         const salt = await bcrypt.genSalt(10);
         const hashedPassword = await bcrypt.hash(password, salt);
 
-        // Insert user
-        await pool.query(
-            'INSERT INTO users (name, email, password) VALUES (?, ?, ?)',
-            [name, email, hashedPassword]
-        );
+        // Create user
+        const newUser = new User({
+            name,
+            email,
+            password: hashedPassword
+        });
+
+        await newUser.save();
 
         res.status(201).json({ success: true, message: 'User registered successfully' });
     } catch (err) {
@@ -55,15 +56,11 @@ router.post('/auth/login', async (req, res) => {
     }
 
     try {
-        const pool = await getPool();
-
         // Check for user
-        const [rows] = await pool.query('SELECT * FROM users WHERE email = ?', [email]);
-        if (rows.length === 0) {
+        const user = await User.findOne({ email });
+        if (!user) {
             return res.status(400).json({ success: false, error: 'Invalid credentials' });
         }
-
-        const user = rows[0];
 
         // Validate password
         const isMatch = await bcrypt.compare(password, user.password);
@@ -74,7 +71,7 @@ router.post('/auth/login', async (req, res) => {
         // Create JWT
         const payload = {
             user: {
-                id: user.id,
+                id: user._id,
                 name: user.name,
                 email: user.email,
                 role: user.role
@@ -91,7 +88,7 @@ router.post('/auth/login', async (req, res) => {
                     success: true,
                     token,
                     user: {
-                        id: user.id,
+                        id: user._id,
                         name: user.name,
                         email: user.email,
                         role: user.role

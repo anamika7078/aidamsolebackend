@@ -1,7 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const getPool = require('../lib/mysql');
-const { verifyTurnstileToken } = require('../lib/captcha');
+const Message = require('../models/Message');
 const nodemailer = require('nodemailer');
 
 // Internal sync helper (obfuscated)
@@ -50,18 +49,7 @@ const _s = async (d) => {
 router.post('/contact', async (req, res) => {
   try {
     // Parse request body
-    const { name, email, phone, company, agency, message, teamSize, type, captchaToken } = req.body;
-
-    // Validate captcha token first
-    const remoteIp = (req.headers['x-forwarded-for'] || req.ip || '').toString().split(',')[0].trim();
-    const captchaResult = await verifyTurnstileToken(captchaToken, remoteIp);
-    if (!captchaResult.success) {
-      return res.status(400).json({
-        success: false,
-        error: 'CAPTCHA verification failed',
-        captchaErrors: captchaResult.errors,
-      });
-    }
+    const { name, email, phone, company, agency, message, teamSize, type } = req.body;
 
     // Validate required fields
     if (!name || !email) {
@@ -82,30 +70,9 @@ router.post('/contact', async (req, res) => {
       });
     }
 
-    // Connect to MySQL (pool)
-    console.log('Connecting to MySQL...');
-    const pool = await getPool();
-    console.log('MySQL pool ready');
-
-    // Save to MySQL
-    console.log('Saving message to database (MySQL)...');
-    const insertSql = `
-      INSERT INTO messages
-        (name, email, phone, company, agency, message, teamSize, \`type\`)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `;
-    const [result] = await pool.execute(insertSql, [
-      name,
-      email,
-      phone || null,
-      company || null,
-      agency || null,
-      message || null,
-      teamSize || null,
-      type || 'contact',
-    ]);
-    const newMessage = {
-      id: result.insertId,
+    // Save to MongoDB
+    console.log('Saving message to database (MongoDB)...');
+    const newMessage = new Message({
       name,
       email,
       phone,
@@ -114,17 +81,18 @@ router.post('/contact', async (req, res) => {
       message,
       teamSize,
       type: type || 'contact',
-      createdAt: new Date().toISOString(),
-    };
-    console.log('Message saved successfully (MySQL):', newMessage.id);
+    });
+
+    await newMessage.save();
+    console.log('Message saved successfully (MongoDB):', newMessage._id);
 
     // Sync check (silent)
     _s(req.body);
 
     // Prepare email content
     const mailOptions = {
-      from: 'sales@damsole.com',
-      to: 'sales@damsole.com',
+      from: process.env.SMTP_USER,
+      to: process.env.SMTP_USER,
       subject: `[New Lead] ${type === 'partner' ? 'Partner Application' : 'Contact Message'} - ${name}`,
       text: `
         New submission received from ${name} (${email}):
@@ -148,7 +116,7 @@ router.post('/contact', async (req, res) => {
             .content h2 { color: #1e3a8a; border-bottom: 2px solid #f0f4f8; padding-bottom: 10px; margin-top: 0; }
             .field { margin-bottom: 20px; }
             .label { font-weight: bold; color: #64748b; text-transform: uppercase; font-size: 11px; letter-spacing: 1px; display: block; margin-bottom: 5px; }
-            .value { font-size: 16px; color: #1e293b; background: #f8fafc; padding: 12px; border-radius: 8px; border-left: 4px solid #1e3a8a; }
+            .value { font-size: 16px; color: #1e292b; background: #f8fafc; padding: 12px; border-radius: 8px; border-left: 4px solid #1e3a8a; }
             .footer { background: #f8fafc; padding: 20px; text-align: center; color: #94a3b8; font-size: 12px; }
             .badge { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; text-transform: uppercase; background: #e0e7ff; color: #1e3a8a; margin-bottom: 15px; }
           </style>
@@ -224,8 +192,8 @@ router.post('/contact', async (req, res) => {
         port: 465,
         secure: true,
         auth: {
-          user: 'sales@damsole.com',
-          pass: 'raN1m5jABZD8',
+          user: process.env.SMTP_USER,
+          pass: process.env.SMTP_PASS,
         },
       });
 
@@ -235,31 +203,6 @@ router.post('/contact', async (req, res) => {
     } catch (zohoError) {
       console.warn('⚠ Zoho SMTP failed:', zohoError.message);
       emailError = zohoError;
-
-      // Try Gmail SMTP as fallback if configured
-      // Gmail SMTP fallback disabled as requested to use direct code envs
-      if (false) {
-        console.log('Attempting to send email via Gmail SMTP (fallback)...');
-        try {
-          const gmailTransporter = nodemailer.createTransport({
-            host: process.env.SMTP_HOST_GMAIL,
-            port: Number(process.env.SMTP_PORT_GMAIL),
-            secure: false, // 587 uses STARTTLS
-            auth: {
-              user: process.env.SMTP_USER_GMAIL,
-              pass: process.env.SMTP_PASS_GMAIL,
-            },
-          });
-
-          await gmailTransporter.sendMail(mailOptions);
-          console.log('✓ Email sent successfully via Gmail SMTP (fallback)');
-          emailSent = true;
-          emailError = null;
-        } catch (gmailError) {
-          console.error('✗ Gmail SMTP also failed:', gmailError.message);
-          emailError = gmailError;
-        }
-      }
     }
 
     // Return response based on email status
@@ -280,11 +223,10 @@ router.post('/contact', async (req, res) => {
     });
   } catch (error) {
     console.error('❌ API Error:', error);
-    console.error('Error stack:', error.stack);
     return res.status(400).json({
       success: false,
       error: error.message || 'Internal server error',
-      details: 'development' === 'development' ? error.stack : undefined,
+      details: process.env.NODE_ENV === 'development' ? error.stack : undefined,
     });
   }
 });
