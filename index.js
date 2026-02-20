@@ -6,6 +6,8 @@ const mongoose = require('mongoose');
 const contactRoutes = require('./routes/contact');
 const adminRoutes = require('./routes/admin');
 const authRoutes = require('./routes/auth');
+const cmsRoutes = require('./routes/cms');
+const careerApplyRoutes = require('./routes/careerApply');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -19,7 +21,7 @@ mongoose.connect(MONGODB_URI)
 // Middleware
 app.use(
     cors({
-        origin: ["https://aidamsole.com", "https://www.aidamsole.com"],
+        origin: ["https://aidamsole.com", "https://www.aidamsole.com", "http://localhost:3000", "http://localhost:3001"],
         credentials: true,
     })
 );
@@ -27,9 +29,23 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // Routes
+app.get('/', (req, res) => {
+    res.json({ message: 'AIDamsole Backend API is live', documentation: 'API endpoints are under /api' });
+});
+
+app.get('/login', (req, res) => {
+    res.json({
+        message: 'This is the Backend API login endpoint.',
+        instruction: 'Please use the frontend login page at https://aidamsole.com/login to access the admin panel.',
+        api_endpoint: '/api/auth/login'
+    });
+});
+
 app.use('/api', contactRoutes);
 app.use('/api', adminRoutes);
 app.use('/api', authRoutes);
+app.use('/api', cmsRoutes);
+app.use('/api', careerApplyRoutes);
 
 // Health check
 app.get('/health', (req, res) => {
