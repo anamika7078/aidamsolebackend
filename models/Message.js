@@ -18,6 +18,11 @@ const MessageSchema = new mongoose.Schema({
         type: String,
         default: 'contact'
     },
+    status: {
+        type: String,
+        default: 'pending',
+        enum: ['pending', 'contacted', 'qualified', 'converted', 'rejected']
+    },
     createdAt: {
         type: Date,
         default: Date.now

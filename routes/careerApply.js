@@ -17,4 +17,23 @@ router.post('/career-apply', async (req, res) => {
   }
 });
 
+// Admin: Get all career applications
+router.get('/admin/career-applications', async (req, res) => {
+  try {
+    const applications = await CareerApplication.find()
+      .sort({ createdAt: -1 })
+      .lean();
+    
+    const formattedApps = applications.map(app => ({
+      ...app,
+      _id: app._id.toString(),
+    }));
+
+    res.json({ success: true, data: formattedApps });
+  } catch (error) {
+    console.error('Get career applications error:', error);
+    res.status(500).json({ success: false, error: error.message || 'Failed to fetch career applications' });
+  }
+});
+
 module.exports = router;

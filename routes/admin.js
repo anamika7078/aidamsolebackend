@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const CmsItem = require('../models/CmsItem');
+const Message = require('../models/Message');
 
 const RESOURCE_MAPPING = {
   'case-studies': 'cms_case_studies',
@@ -9,6 +10,9 @@ const RESOURCE_MAPPING = {
   'intelligence-briefing': 'cms_intelligence_briefing',
   testimonials: 'cms_testimonials',
   settings: 'cms_settings',
+  apps: 'cms_apps',
+  environment: 'cms_environment',
+  careers: 'cms_careers',
 };
 
 function getCategoryFromResource(resource) {
@@ -22,6 +26,9 @@ router.get('/admin/stats', async (req, res) => {
     const featuredWork = await CmsItem.countDocuments({ category: 'cms_featured_work' });
     const briefing = await CmsItem.countDocuments({ category: 'cms_intelligence_briefing' });
     const testimonials = await CmsItem.countDocuments({ category: 'cms_testimonials' });
+    const environment = await CmsItem.countDocuments({ category: 'cms_environment' });
+    const apps = await CmsItem.countDocuments({ category: 'cms_apps' });
+    const leads = await Message.countDocuments();
 
     res.json({
       success: true,
@@ -31,10 +38,36 @@ router.get('/admin/stats', async (req, res) => {
         featuredWork,
         briefing,
         testimonials,
+        environment,
+        apps,
+        leads,
       },
     });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message || 'Failed to load stats' });
+  }
+});
+
+router.get('/admin/notifications', async (req, res) => {
+  try {
+    const limit = parseInt(req.query.limit) || 50;
+    const messages = await Message.find()
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .lean();
+
+    const notifications = messages.map(msg => ({
+      id: msg._id.toString(),
+      type: msg.type || 'contact',
+      title: `New ${msg.type === 'partner' ? 'Partner Application' : 'Lead'} from ${msg.name}`,
+      message: msg.message || `${msg.name} (${msg.email}) submitted a ${msg.type || 'contact'} form${msg.company ? ` from ${msg.company}` : ''}`,
+      createdAt: msg.createdAt,
+      link: '/admin/leads',
+    }));
+
+    res.json({ success: true, data: notifications });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message || 'Failed to load notifications' });
   }
 });
 

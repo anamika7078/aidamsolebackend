@@ -231,4 +231,72 @@ router.post('/contact', async (req, res) => {
   }
 });
 
+// Admin: Get all leads
+router.get('/admin/leads', async (req, res) => {
+  try {
+    const leads = await Message.find()
+      .sort({ createdAt: -1 })
+      .lean();
+    
+    const formattedLeads = leads.map(lead => ({
+      ...lead,
+      _id: lead._id.toString(),
+    }));
+
+    res.json({ success: true, data: formattedLeads });
+  } catch (error) {
+    console.error('Get leads error:', error);
+    res.status(500).json({ success: false, error: error.message || 'Failed to fetch leads' });
+  }
+});
+
+// Admin: Update lead
+router.put('/admin/leads/:id', async (req, res) => {
+  try {
+    const { name, email, phone, company, agency, message, teamSize, type, status } = req.body;
+    
+    const updateData = {};
+    if (name !== undefined) updateData.name = name;
+    if (email !== undefined) updateData.email = email;
+    if (phone !== undefined) updateData.phone = phone;
+    if (company !== undefined) updateData.company = company;
+    if (agency !== undefined) updateData.agency = agency;
+    if (message !== undefined) updateData.message = message;
+    if (teamSize !== undefined) updateData.teamSize = teamSize;
+    if (type !== undefined) updateData.type = type;
+    if (status !== undefined) updateData.status = status;
+
+    const updatedLead = await Message.findByIdAndUpdate(
+      req.params.id,
+      updateData,
+      { new: true }
+    );
+
+    if (!updatedLead) {
+      return res.status(404).json({ success: false, error: 'Lead not found' });
+    }
+
+    res.json({ success: true, data: { ...updatedLead._doc, _id: updatedLead._id.toString() } });
+  } catch (error) {
+    console.error('Update lead error:', error);
+    res.status(500).json({ success: false, error: error.message || 'Failed to update lead' });
+  }
+});
+
+// Admin: Delete lead
+router.delete('/admin/leads/:id', async (req, res) => {
+  try {
+    const result = await Message.findByIdAndDelete(req.params.id);
+    
+    if (!result) {
+      return res.status(404).json({ success: false, error: 'Lead not found' });
+    }
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Delete lead error:', error);
+    res.status(500).json({ success: false, error: error.message || 'Failed to delete lead' });
+  }
+});
+
 module.exports = router;

@@ -102,4 +102,71 @@ router.post('/auth/login', async (req, res) => {
     }
 });
 
+// @route   GET /api/auth/users
+// @desc    Get all users (admin only)
+router.get('/auth/users', async (req, res) => {
+    try {
+        const users = await User.find()
+            .select('-password')
+            .sort({ createdAt: -1 })
+            .lean();
+        
+        const formattedUsers = users.map(user => ({
+            ...user,
+            _id: user._id.toString(),
+        }));
+
+        res.json({ success: true, data: formattedUsers });
+    } catch (err) {
+        console.error('Get users error:', err);
+        res.status(500).json({ success: false, error: err.message || 'Failed to fetch users' });
+    }
+});
+
+// @route   PUT /api/auth/users/:id
+// @desc    Update user
+router.put('/auth/users/:id', async (req, res) => {
+    try {
+        const { name, email, role } = req.body;
+        
+        const updateData = {};
+        if (name !== undefined) updateData.name = name;
+        if (email !== undefined) updateData.email = email;
+        if (role !== undefined) updateData.role = role;
+        updateData.updatedAt = new Date();
+
+        const updatedUser = await User.findByIdAndUpdate(
+            req.params.id,
+            updateData,
+            { new: true }
+        ).select('-password');
+
+        if (!updatedUser) {
+            return res.status(404).json({ success: false, error: 'User not found' });
+        }
+
+        res.json({ success: true, data: { ...updatedUser._doc, _id: updatedUser._id.toString() } });
+    } catch (err) {
+        console.error('Update user error:', err);
+        res.status(500).json({ success: false, error: err.message || 'Failed to update user' });
+    }
+});
+
+// @route   DELETE /api/auth/users/:id
+// @desc    Delete user
+router.delete('/auth/users/:id', async (req, res) => {
+    try {
+        const result = await User.findByIdAndDelete(req.params.id);
+        
+        if (!result) {
+            return res.status(404).json({ success: false, error: 'User not found' });
+        }
+
+        res.json({ success: true });
+    } catch (err) {
+        console.error('Delete user error:', err);
+        res.status(500).json({ success: false, error: err.message || 'Failed to delete user' });
+    }
+});
+
 module.exports = router;
