@@ -10,7 +10,10 @@ const CmsItemSchema = new mongoose.Schema({
             'cms_featured_work',
             'cms_intelligence_briefing',
             'cms_testimonials',
-            'cms_settings'
+            'cms_settings',
+            'cms_careers',
+            'cms_apps',
+            'cms_environment'
         ]
     },
     title: {

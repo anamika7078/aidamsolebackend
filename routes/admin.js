@@ -201,7 +201,12 @@ router.post('/admin/:resource', async (req, res) => {
 
     res.status(201).json({ success: true, data: { ...newItem._doc, id: newItem._id } });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message || 'Failed to create record' });
+    console.error('POST /admin/:resource error:', error);
+    res.status(500).json({ 
+      success: false, 
+      error: error.message || 'Failed to create record',
+      details: process.env.NODE_ENV === 'development' ? error.stack : undefined
+    });
   }
 });
 
@@ -229,7 +234,12 @@ router.put('/admin/:resource/:id', async (req, res) => {
 
     res.json({ success: true, data: { ...updatedItem._doc, id: updatedItem._id } });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message || 'Failed to update record' });
+    console.error('PUT /admin/:resource/:id error:', error);
+    res.status(500).json({ 
+      success: false, 
+      error: error.message || 'Failed to update record',
+      details: process.env.NODE_ENV === 'development' ? error.stack : undefined
+    });
   }
 });
 
@@ -247,7 +257,12 @@ router.delete('/admin/:resource/:id', async (req, res) => {
 
     res.json({ success: true });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message || 'Failed to delete record' });
+    console.error('DELETE /admin/:resource/:id error:', error);
+    res.status(500).json({ 
+      success: false, 
+      error: error.message || 'Failed to delete record',
+      details: process.env.NODE_ENV === 'development' ? error.stack : undefined
+    });
   }
 });
 
